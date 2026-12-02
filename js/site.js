@@ -103,6 +103,7 @@ window.Q = (() => {
   if (!motion) document.documentElement.classList.add('static');
   else {
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
     if (window.Lenis) {
       try {
         lenis = new Lenis(); lenis.on('scroll', ScrollTrigger.update);
