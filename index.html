@@ -341,10 +341,10 @@ if(motion){
  gsap.from('.hero h1 span',{yPercent:100,opacity:0,stagger:.05,duration:.9,ease:'power4.out'});
  gsap.from(['#tag','#hbtn'],{opacity:0,y:20,delay:.5,stagger:.12,duration:.8});
  $$('.bl').forEach((b,i)=>{const sh=$(`.sh[data-i="${i}"]`),d=.35+i*.12;
-  gsap.from(b,{y:'-115vh',rotation:(i%2?1:-1)*260,duration:1.5,delay:d,ease:'bounce.out'});
+  gsap.from(b,{y:'-115vh',duration:1.5,delay:d,ease:'bounce.out'});gsap.from(b.querySelector('.bp'),{rotation:(i%2?1:-1)*260,svgOrigin:'0 0',duration:1.5,delay:d,ease:'power2.out'});
   gsap.from(sh,{scaleX:.2,opacity:0,duration:1.5,delay:d,ease:'bounce.out'});
   gsap.to([b,sh],{x:()=>(B[i][1]<50?-1:1)*innerWidth*.5,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:.5}});
-  gsap.to(b.firstChild,{rotation:(B[i][1]<50?-1:1)*540,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:.5}});
+  gsap.to(b.querySelector('.bp'),{svgOrigin:'0 0',rotation:(B[i][1]<50?-1:1)*540,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:.5}});
  });
  gsap.to('.hero-in',{yPercent:-30,opacity:0,ease:'none',scrollTrigger:{trigger:'.hero',start:'top top',end:'bottom top',scrub:true}});
 
@@ -373,7 +373,7 @@ if(motion){
  mm.add('(min-width: 861px)',()=>{let n=0;ScrollTrigger.create({trigger:'.jer',start:'top top',end:'+=160%',pin:true,scrub:true,onUpdate:s=>{const k=Math.min(4,Math.floor(s.progress*5));while(n<k)show(++n,true);while(n>k)show(n--,false)}});});
  mm.add('(max-width: 860px)',()=>{ScrollTrigger.create({trigger:'.kits',start:'top 70%',once:true,onEnter:()=>[1,2,3,4].forEach(k=>gsap.delayedCall(k*.45,()=>show(k,true)))});});
 
- gsap.from('#deco',{rotation:-200,xPercent:40,ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});
+ gsap.from('#deco',{xPercent:40,ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});gsap.from('#deco .bp',{rotation:-200,svgOrigin:'0 0',ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});
 }
 }
 </script>

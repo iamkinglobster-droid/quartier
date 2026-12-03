@@ -148,7 +148,7 @@ const d=$('#d'),yes=$('#yes'),no=$('#no');let reel=true;
 const up=()=>{const D=+d.value,r=reel?D*.6:0;$('#do').textContent=eur(D);$('#red').textContent=eur(r);$('#net').textContent=eur(D-r);$('#off').style.display=reel?'none':'block';yes.setAttribute('aria-pressed',reel);no.setAttribute('aria-pressed',!reel)};
 d.addEventListener('input',up);yes.addEventListener('click',()=>{reel=true;up()});no.addEventListener('click',()=>{reel=false;up()});up();
 if(motion){gsap.from('.ph > div:first-child > *',{opacity:0,y:30,stagger:.1,duration:.9,ease:'power3.out'});
- gsap.from('#deco',{rotation:-200,xPercent:40,ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});}
+ gsap.from('#deco',{xPercent:40,ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});gsap.from('#deco .bp',{rotation:-200,svgOrigin:'0 0',ease:'none',scrollTrigger:{trigger:'.cta',start:'top bottom',end:'top top',scrub:true}});}
 }
 </script>
 </body>

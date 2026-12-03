@@ -10,18 +10,44 @@ window.Q = (() => {
 
   const balls = {
     foot(id) {
-      const c = pent(0, 0, 15, 0);
-      let o = `<circle r="48" fill="#f7f7f2"/><g clip-path="url(#c${id})">`;
-      o += `<polygon points="${pts(c)}" fill="#17181d"/>`;
-      for (let i = 0; i < 5; i++) {
-        const a = 36 + i * 72, [px, py] = rot(0, -44, a);
-        o += `<polygon points="${pts(pent(px, py, 16, a + 180))}" fill="#17181d"/>`;
-        const [vx, vy] = c[i], [ex, ey] = rot(0, -30, i * 72);
-        o += `<line x1="${vx.toFixed(1)}" y1="${vy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#17181d" stroke-width="2"/>`;
-        const [fx, fy] = rot(0, -48, i * 72);
-        o += `<line x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${fx.toFixed(1)}" y2="${fy.toFixed(1)}" stroke="#17181d" stroke-width="2"/>`;
+      // vrai ballon en 3D : icosaèdre tronqué (12 pentagones, 20 hexagones) projeté sur une sphère
+      const P = (1 + Math.sqrt(5)) / 2, V = [];
+      for (const s of [1, -1]) for (const t of [1, -1]) { V.push([0, s, t * P], [s, t * P, 0], [t * P, 0, s]); }
+      const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b) => a.map((v, i) => v + b[i]), mul = (a, k) => a.map(v => v * k);
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.sqrt(dot(a, a)), nrm = a => mul(a, 1 / len(a));
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const nb = V.map(a => V.map((b, j) => j).filter(j => Math.abs(len(sub(a, V[j])) - 2) < 1e-6));
+      const third = (i, j) => add(V[i], mul(sub(V[j], V[i]), 1 / 3));
+      const faces = [];
+      V.forEach((_, i) => faces.push({ k: 'p', pts: nb[i].map(j => third(i, j)) }));
+      for (let i = 0; i < 12; i++) for (const j of nb[i]) for (const k of nb[i]) if (i < j && j < k && nb[j].includes(k))
+        faces.push({ k: 'h', pts: [third(i, j), third(j, i), third(j, k), third(k, j), third(k, i), third(i, k)] });
+      // orientation propre à chaque ballon
+      const g = id * 2.399963, ax = .5 + (g % 1.1), ay = 1.7 * g % 6.283, az = .9 * g % 6.283;
+      const R = p => { let [x, y, z] = p, c, s;
+        c = Math.cos(az); s = Math.sin(az); [x, y] = [x * c - y * s, x * s + y * c];
+        c = Math.cos(ax); s = Math.sin(ax); [y, z] = [y * c - z * s, y * s + z * c];
+        c = Math.cos(ay); s = Math.sin(ay); [x, z] = [x * c + z * s, -x * s + z * c]; return [x, y, z]; };
+            const out = [];
+      for (const f of faces) {
+        const pts = f.pts.map(R), c = nrm(pts.reduce(add, [0, 0, 0]));
+        // ordre des sommets autour du centre de la face
+        const u = nrm(sub(pts[0], mul(c, dot(pts[0], c)))), w = cross(c, u);
+        pts.sort((a, b) => Math.atan2(dot(a, w), dot(a, u)) - Math.atan2(dot(b, w), dot(b, u)));
+        if (c[2] < -.25) continue;
+        const ring = [];
+        pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length];
+          for (let s = 0; s < 6; s++) { const q = add(a, mul(sub(b, a), s / 6)); ring.push(nrm(add(mul(q, .968), mul(c, .032 * len(q))))); } });
+        const d = 'M' + ring.map(q => (q[0] * 48.6).toFixed(2) + ' ' + (q[1] * 48.6).toFixed(2)).join('L') + 'Z';
+        const col = f.k === 'p' ? '#1c1d23' : '#f6f5f0';
+        out.push([c[2], `<path d="${d}" fill="${col}" stroke="#00000059" stroke-width=".45" stroke-linejoin="round"/>`]);
       }
-      return o + `</g>`;
+      out.sort((a, b) => a[0] - b[0]);
+      return `<defs><radialGradient id="fs${id}" cx="33%" cy="27%" r="30%"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <radialGradient id="fo${id}" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset=".72" stop-color="#0b1020" stop-opacity=".32"/><stop offset="1" stop-color="#05070f" stop-opacity=".72"/></radialGradient>
+        <radialGradient id="fb${id}" cx="70%" cy="82%" r="40%"><stop offset="0" stop-color="#7fb0ff" stop-opacity=".22"/><stop offset="1" stop-color="#7fb0ff" stop-opacity="0"/></radialGradient></defs>
+        <circle r="48" fill="#77766f"/><g clip-path="url(#c${id})">${out.map(o => o[1]).join('')}</g><!--L-->
+        <circle r="48" fill="url(#fo${id})"/><circle r="48" fill="url(#fb${id})"/><ellipse cx="-14" cy="-20" rx="19" ry="12" transform="rotate(-38 -14 -20)" fill="url(#fs${id})"/>`;
     },
     basket() {
       return `<circle r="48" fill="#e9692c"/><g fill="none" stroke="#2b1206" stroke-width="3.2" stroke-linecap="round"><path d="M0-48V48M-48 0H48"/><path d="M-33-35C-14-14-14 14-33 35M33-35C14-14 14 14 33 35"/></g>`;
@@ -41,39 +67,98 @@ window.Q = (() => {
   function ball(type, cls = '') {
     const id = ++uid;
     const inner = balls[type](id);
-    const sh = type === 'rugby' ? '' : `<circle r="48" fill="url(#h${id})"/>`;
-    return `<svg class="${cls}" viewBox="-50 -50 100 100" aria-hidden="true">${shade(id)}${inner}${sh}</svg>`;
+    const sh = (type === 'rugby' || type === 'foot') ? '' : `<circle r="48" fill="url(#h${id})"/>`;
+    const [body, light = ''] = inner.split('<!--L-->');
+    return `<svg class="${cls}" viewBox="-50 -50 100 100" aria-hidden="true">${shade(id)}<g class="bp">${body}</g>${light}${sh}</svg>`;
   }
 
-  // maillot (devant ou dos), avec emplacements de sponsors
-  const BODY = 'M140 30C162 46 238 46 260 30L326 54C352 66 374 92 394 130L348 172L318 146L320 434C240 448 160 448 80 434L82 146L52 172L6 130C26 92 48 66 74 54Z';
+  // maillot (devant ou dos) : manches montées, col en V côte, poignets, panneaux latéraux, tissu jacquard, plis
+  const BODY = 'M152 30C172 42 228 42 248 30L298 46C330 56 362 84 392 124L356 170C338 162 322 156 308 154C298 240 300 340 304 440C238 454 162 454 96 440C100 340 102 240 92 154C78 156 62 162 44 170L8 124C38 84 70 56 102 46Z';
   function jersey(side) {
-    const id = ++uid, front = side === 'front';
-    let o = `<defs><clipPath id="j${id}"><path d="${BODY}"/></clipPath>
-      <linearGradient id="jg${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".22" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset=".78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
-      <pattern id="jp${id}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="10" fill="#000" opacity=".035"/></pattern></defs>
-      <ellipse cx="200" cy="462" rx="150" ry="10" fill="#000" opacity=".45"/>
-      <path d="${BODY}" fill="#3a7bff"/>
-      <g clip-path="url(#j${id})">
-        <rect width="400" height="470" fill="url(#jp${id})"/>
-        <path d="M82 146L102 150L100 440L80 440Z M318 146L298 150L300 440L320 440Z" fill="#17181d"/>
-        <path d="M394 130L348 172L338 160L384 118Z M6 130L52 172L62 160L16 118Z" fill="#17181d"/>
-        <rect width="400" height="470" fill="url(#jg${id})"/>
-      </g>`;
-    if (front) {
-      o += `<path d="M140 30L200 96L260 30L248 26L200 78L152 26Z" fill="#17181d"/>
-      <g class="patch" data-p="1">
-        <text x="200" y="196" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="13" letter-spacing="3" fill="#fff">BOULANGERIE</text>
-        <text x="200" y="244" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="50" fill="#fff">MARTIN</text>
+    const id = ++uid, front = side === 'front', J = '#3a7bff', D = '#0f1d45';
+    const T = (x, y, s, f, w, txt, extra = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-family="${f}" font-size="${s}" ${w ? `font-weight="${w}"` : ''} ${extra}>${txt}</text>`;
+    let o = `<defs>
+      <clipPath id="j${id}"><path d="${BODY}"/></clipPath>
+      <linearGradient id="jl${id}" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".18" stop-color="#000" stop-opacity=".12"/><stop offset=".4" stop-color="#fff" stop-opacity=".14"/><stop offset=".58" stop-color="#fff" stop-opacity=".04"/><stop offset=".8" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+      <linearGradient id="jv${id}" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+      <pattern id="jp${id}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><rect width="14" height="7" fill="#fff" opacity=".045"/></pattern>
+      <pattern id="jm${id}" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#000" opacity=".12"/></pattern>
+      <filter id="jb${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+      <filter id="js${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>
+    </defs>
+    <ellipse cx="200" cy="462" rx="150" ry="9" fill="#000" opacity=".5" filter="url(#js${id})"/>
+    <path d="${BODY}" fill="${J}"/>
+    <g clip-path="url(#j${id})">
+      <rect width="400" height="470" fill="url(#jp${id})"/>
+      <rect width="400" height="470" fill="url(#jm${id})"/>
+      <!-- panneaux latéraux -->
+      <path d="M308 152C292 230 290 340 296 446L320 446L320 140Z M92 152C108 230 110 340 104 446L80 446L80 140Z" fill="${D}" opacity=".55"/>
+      <path d="M308 152C292 230 290 340 296 446 M92 152C108 230 110 340 104 446" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1.2"/>
+      <!-- poignets -->
+      <path d="M396 120L358 174L344 162L382 108Z M4 120L42 174L56 162L18 108Z" fill="${D}"/>
+      <path d="M380 112L345 159 M20 112L55 159" stroke="#fff" stroke-width="2" opacity=".9"/>
+      <!-- coutures d'emmanchure -->
+      <path d="M298 46C292 84 296 124 308 154 M102 46C108 84 104 124 92 154" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2.2"/>
+      <path d="M296 48C290 86 294 124 305 152 M104 48C110 86 106 124 95 152" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1" stroke-dasharray="2 2"/>
+      <!-- plis du tissu -->
+      <g filter="url(#jb${id})" fill="none" stroke-linecap="round">
+        <path d="M120 170C132 230 128 300 138 420" stroke="#000" stroke-opacity=".22" stroke-width="10"/>
+        <path d="M300 158C276 176 262 196 250 226 M100 158C124 176 138 196 150 226" stroke="#000" stroke-opacity=".2" stroke-width="7"/>
+        <path d="M226 300C236 340 232 380 240 420" stroke="#000" stroke-opacity=".12" stroke-width="9"/>
+        <path d="M282 170C270 240 276 310 266 420" stroke="#000" stroke-opacity=".2" stroke-width="10"/>
+        <path d="M150 180C160 250 156 330 162 410" stroke="#fff" stroke-opacity=".1" stroke-width="12"/>
+        <path d="M300 160C268 150 250 150 228 160 M100 160C132 150 150 150 172 160" stroke="#000" stroke-opacity=".12" stroke-width="8"/>
+        <path d="M110 430C160 420 240 420 290 430" stroke="#000" stroke-opacity=".2" stroke-width="10"/>
+        <path d="M330 70C350 92 366 108 380 124 M70 70C50 92 34 108 20 124" stroke="#fff" stroke-opacity=".1" stroke-width="9"/>
       </g>
-      <g class="patch" data-p="2" transform="translate(50 110) rotate(-42)"><rect x="-34" y="-12" width="68" height="24" rx="5" fill="#f4f1ea"/><text y="6" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="15" fill="#17181d">COIFF'&amp;CO</text></g>
-      <g transform="translate(272 110)"><path d="M-18-20H18V2C18 14 0 24 0 24S-18 14-18 2Z" fill="#17181d"/><path d="M-12-14H12V1C12 10 0 17 0 17S-12 10-12 1Z" fill="none" stroke="#3a7bff" stroke-width="2"/><text y="4" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="11" fill="#f4f1ea">ASQ</text></g>`;
+      <rect width="400" height="470" fill="url(#jl${id})"/>
+      <rect width="400" height="470" fill="url(#jv${id})"/>
+      <!-- ourlet -->
+      <path d="M96 432C162 446 238 446 304 432" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.4" stroke-dasharray="3 2.4"/>
+    </g>
+    <path d="${BODY}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.5"/>`;
+    if (front) {
+      o += `
+      <!-- col en V côtelé, intérieur du dos visible -->
+      <path d="M152 30C172 42 228 42 248 30L200 90Z" fill="#1d3b85"/>
+      <path d="M156 32C174 41 226 41 244 32" fill="none" stroke="${D}" stroke-width="5"/>
+      <path d="M150 29L200 92L250 29" fill="none" stroke="${D}" stroke-width="11" stroke-linejoin="round"/>
+      <path d="M157 30L200 83L243 30" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/>
+      <path d="M150 29L200 92L250 29" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="11" stroke-dasharray="1 2" stroke-linejoin="round"/>
+      <!-- marque de l'équipementier (fictive) -->
+      <g transform="translate(146 128)" fill="#fff" opacity=".95"><path d="M-12 4L-2-6L2-2L-8 8Z M-2 4L8-6L12-2L2 8Z"/></g>
+      <!-- écusson du club -->
+      <g transform="translate(254 126)">
+        <path d="M-15-17H15V1C15 12 0 20 0 20S-15 12-15 1Z" fill="${D}" stroke="#fff" stroke-width="1.6"/>
+        <path d="M-15-17H15V-9H-15Z" fill="#fff" opacity=".95"/>
+        ${T(0, -10.6, 6.2, 'Inter,sans-serif', 800, 'AS Q', 'fill="' + D + '" letter-spacing=".6"')}
+        <circle cy="3" r="6.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M0-1.5L3.6 1.2L2.2 5.4H-2.2L-3.6 1.2Z" fill="#fff"/>
+      </g>
+      <!-- 1 : poitrine -->
+      <g class="patch" data-p="1">
+        ${T(200, 196, 11.5, 'Inter,sans-serif', 700, 'BOULANGERIE', 'fill="#fff" letter-spacing="4"')}
+        ${T(200, 240, 46, 'Anton,Impact,sans-serif', 0, 'MARTIN', 'fill="#fff" letter-spacing="1.5"')}
+        <path d="M150 250H250" stroke="#fff" stroke-width="2" opacity=".85"/>
+      </g>
+      <!-- 2 : manche (horizontal, dans la manche) -->
+      <g class="patch" data-p="2"><rect x="322" y="96" width="40" height="15" rx="3" fill="#f4f1ea"/>${T(342, 107, 8.6, 'Anton,Impact,sans-serif', 0, "COIFF'&amp;CO", 'fill="#17181d" letter-spacing=".3"')}</g>
+      <!-- badge de ligue sur l'autre manche -->
+      <g transform="translate(60 104)"><circle r="9" fill="#f4f1ea"/><circle r="6.6" fill="none" stroke="${J}" stroke-width="1.6"/><path d="M0-3.6L1 -1H3.6L1.5.6 2.3 3.4 0 1.8-2.3 3.4-1.5.6-3.6-1H-1Z" fill="${D}"/></g>
+      <!-- étiquette au bas du maillot -->
+      <g transform="translate(122 414)"><rect x="-13" y="-7" width="26" height="14" rx="2" fill="${D}"/>${T(0, 3, 6.4, 'Inter,sans-serif', 800, 'AS Q', 'fill="#fff" letter-spacing=".8"')}</g>`;
     } else {
-      o += `<path d="M140 30C162 46 238 46 260 30L254 24C234 38 166 38 146 24Z" fill="#17181d"/>
-      <g class="patch" data-p="3"><rect x="166" y="54" width="68" height="20" rx="4" fill="#17181d"/><text x="200" y="69" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="13" fill="#f4f1ea">LE PRIMEUR</text></g>
-      <text x="200" y="124" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="30" fill="#fff">QUARTIER</text>
-      <text x="200" y="300" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="170" fill="#fff">10</text>
-      <g class="patch" data-p="4"><rect x="118" y="330" width="164" height="44" rx="8" fill="#17181d"/><text x="200" y="350" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="10" letter-spacing="2.5" fill="#3a7bff">GARAGE</text><text x="200" y="368" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="17" fill="#f4f1ea">DU CENTRE</text></g>`;
+      o += `
+      <!-- col rond du dos -->
+      <path d="M150 29C170 43 230 43 250 29" fill="none" stroke="${D}" stroke-width="11" stroke-linecap="round"/>
+      <path d="M156 33C174 44 226 44 244 33" fill="none" stroke="#fff" stroke-width="1.6" opacity=".9"/>
+      <!-- 3 : nuque -->
+      <g class="patch" data-p="3"><rect x="170" y="52" width="60" height="16" rx="3" fill="${D}"/>${T(200, 64, 10, 'Anton,Impact,sans-serif', 0, 'LE PRIMEUR', 'fill="#f4f1ea" letter-spacing=".6"')}</g>
+      <!-- nom et numéro -->
+      ${T(200, 122, 27, 'Anton,Impact,sans-serif', 0, 'QUARTIER', 'fill="#fff" letter-spacing="3"')}
+      ${T(203, 296, 168, 'Anton,Impact,sans-serif', 0, '10', 'fill="#000" opacity=".22" filter="url(#js' + id + ')"')}
+      ${T(200, 292, 168, 'Anton,Impact,sans-serif', 0, '10', 'fill="#fff" stroke="' + D + '" stroke-width="3" paint-order="stroke"')}
+      <!-- 4 : bas du dos -->
+      <g class="patch" data-p="4"><rect x="132" y="330" width="136" height="40" rx="7" fill="${D}"/>${T(200, 347, 9.5, 'Inter,sans-serif', 700, 'GARAGE', 'fill="#7fb0ff" letter-spacing="3"')}${T(200, 364, 16, 'Anton,Impact,sans-serif', 0, 'DU CENTRE', 'fill="#f4f1ea" letter-spacing="1"')}</g>`;
     }
     return o;
   }
@@ -83,7 +168,7 @@ window.Q = (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 
   // logo
-  $$('.logo').forEach(l => l.insertAdjacentHTML('beforeend', ball('foot')));
+  $$('.logo').forEach(l => l.insertAdjacentHTML('beforeend', '<i class="dot" aria-hidden="true"></i>'));
   // navigation : page courante + fond au scroll
   const here = location.pathname.split('/').pop() || 'index.html';
   $$('nav ul a').forEach(a => { if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); });
