@@ -177,12 +177,6 @@ window.Q = (() => {
   addEventListener('scroll', solid, { passive: true }); solid();
   // bandeau des sports
   $$('.marq div').forEach(d => d.innerHTML = Array(4).fill('Foot<b>●</b>Basket<b>●</b>Rugby<b>●</b>Handball<b>●</b>Volley<b>●</b>').join(''));
-  // curseur
-  const cur = $('#cur');
-  if (cur) {
-    addEventListener('pointermove', e => { cur.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; });
-    $$('a,button,input,summary').forEach(a => { a.addEventListener('pointerenter', () => cur.classList.add('on')); a.addEventListener('pointerleave', () => cur.classList.remove('on')); });
-  }
 
   let lenis = null;
   if (!motion) document.documentElement.classList.add('static');
