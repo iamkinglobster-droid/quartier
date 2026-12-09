@@ -86,6 +86,12 @@ nav ul a:hover{color:var(--ink)}nav ul a[aria-current]{color:var(--ink);backgrou
 .cta .btn{background:#fff;color:#0d1a3a}
 .cta .btn.ghost{background:transparent;color:#fff}
 .cta .mail{font-weight:700;margin-top:18px}
+.cta .stores{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.cta .store{display:inline-flex;align-items:center;gap:10px;min-height:54px;padding:0 18px;border-radius:14px;background:#0d0e12;color:#fff;text-decoration:none;font-size:12px;line-height:1.2;transition:transform .2s}
+.cta .store:hover{transform:translateY(-2px)}
+.cta .store svg{width:26px;height:26px;flex:none}
+.cta .store span{display:flex;flex-direction:column}
+.cta .store b{font-size:17px}
 .cta .deco{position:absolute;right:-3vw;bottom:-5vw;width:min(40vw,500px);pointer-events:none}
 .cta>*:not(.deco){position:relative;z-index:1}
 @media(max-width:700px){.cta .deco{width:56vw;right:-24vw;bottom:-26vw;opacity:.22}}
